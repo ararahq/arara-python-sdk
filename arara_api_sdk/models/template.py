@@ -7,6 +7,17 @@ from pydantic import BaseModel, ConfigDict, Field
 DEFAULT_TEMPLATE_LANGUAGE = "pt_BR"
 
 
+class TemplateNumber(BaseModel):
+    """A number of the account the template can leave from."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: UUID
+    phone_number: str = Field(..., alias="phoneNumber")
+    label: str
+    is_default: bool = Field(..., alias="isDefault")
+
+
 class TemplateResponse(BaseModel):
     """Response model for a Template."""
 
@@ -24,6 +35,8 @@ class TemplateResponse(BaseModel):
     rejection_reason: Optional[str] = Field(None, alias="rejectionReason")
     available_for_sending: bool = Field(True, alias="availableForSending")
     unavailable_reason: Optional[str] = Field(None, alias="unavailableReason")
+    waba_id: Optional[UUID] = Field(None, alias="wabaId")
+    numbers: List[TemplateNumber] = []
     body_preview: Optional[str] = Field(None, alias="bodyPreview")
     structure_json: Any = Field(None, alias="structureJson")
     usage_guide: Optional[Dict[str, Any]] = Field(None, alias="usageGuide")
@@ -75,6 +88,7 @@ class CreateTemplateRequest(BaseModel):
     samples: Optional[Dict[str, str]] = None
     variable_examples: Optional[List[str]] = Field(None, alias="variableExamples")
     carousel_cards: Optional[List[CarouselCard]] = Field(None, alias="carouselCards")
+    number_id: Optional[UUID] = Field(None, alias="numberId")
 
 
 class TemplateStatusResponse(BaseModel):

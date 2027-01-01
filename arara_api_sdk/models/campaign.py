@@ -60,6 +60,7 @@ class CampaignListItem(BaseModel):
     total_cost: Decimal = Field(..., alias="totalCost")
     scheduled_at: Optional[datetime] = Field(None, alias="scheduledAt")
     created_at: Optional[datetime] = Field(None, alias="createdAt")
+    sender_number: Optional[str] = Field(None, alias="senderNumber")
 
 
 class CampaignBlockReason(BaseModel):

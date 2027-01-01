@@ -17,6 +17,11 @@ class WalletTransactionDTO(BaseModel):
     reference_id: Optional[str] = Field(None, alias="referenceId")
     mode: str
     created_at: Optional[datetime] = Field(None, alias="createdAt")
+    has_receipt: bool = Field(False, alias="hasReceipt")
+    fx_rate: Optional[Decimal] = Field(None, alias="fxRate")
+    fx_quote_rate: Optional[Decimal] = Field(None, alias="fxQuoteRate")
+    fx_quoted_at: Optional[datetime] = Field(None, alias="fxQuotedAt")
+    fx_iof_rate: Optional[Decimal] = Field(None, alias="fxIofRate")
 
 
 class WalletTransactionPageDTO(BaseModel):

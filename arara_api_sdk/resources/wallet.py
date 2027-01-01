@@ -1,3 +1,6 @@
+from datetime import date
+from typing import Any, Dict, Optional, Union
+
 from arara_api_sdk.models.wallet import (
     AutoRechargeSettingsDTO,
     UpdateAutoRechargeRequest,
@@ -6,25 +9,50 @@ from arara_api_sdk.models.wallet import (
 from arara_api_sdk.resources import BaseResource
 
 
+def _period_params(
+    page: int,
+    size: int,
+    date_from: Optional[Union[date, str]],
+    date_to: Optional[Union[date, str]],
+) -> Dict[str, Any]:
+    """Build the query string of ``GET /v1/wallet/transactions``."""
+    params: Dict[str, Any] = {"page": page, "size": size}
+    if date_from:
+        params["from"] = str(date_from)
+    if date_to:
+        params["to"] = str(date_to)
+    return params
+
+
 class WalletResource(BaseResource):
     """Resource for wallet transactions and auto-recharge settings."""
 
-    def transactions(self, page: int = 0, size: int = 20) -> WalletTransactionPageDTO:
-        """GET /v1/wallet/transactions — ledger page synchronously."""
+    def transactions(
+        self,
+        page: int = 0,
+        size: int = 20,
+        date_from: Optional[Union[date, str]] = None,
+        date_to: Optional[Union[date, str]] = None,
+    ) -> WalletTransactionPageDTO:
+        """GET /v1/wallet/transactions — ledger page, optionally by period."""
         return self._http.request(
             "GET", "/v1/wallet/transactions",
             response_model=WalletTransactionPageDTO,
-            params={"page": page, "size": size},
+            params=_period_params(page, size, date_from, date_to),
         )
 
     async def transactions_async(
-        self, page: int = 0, size: int = 20
+        self,
+        page: int = 0,
+        size: int = 20,
+        date_from: Optional[Union[date, str]] = None,
+        date_to: Optional[Union[date, str]] = None,
     ) -> WalletTransactionPageDTO:
         """GET /v1/wallet/transactions — ledger page asynchronously."""
         return await self._http.arequest(
             "GET", "/v1/wallet/transactions",
             response_model=WalletTransactionPageDTO,
-            params={"page": page, "size": size},
+            params=_period_params(page, size, date_from, date_to),
         )
 
     def get_auto_recharge(self) -> AutoRechargeSettingsDTO:

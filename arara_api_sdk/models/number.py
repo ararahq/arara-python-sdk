@@ -25,6 +25,11 @@ class NumberCardDTO(BaseModel):
     created_at: Optional[datetime] = Field(None, alias="createdAt")
     messages_last_7d: int = Field(..., alias="messagesLast7d")
     messages_last_30d: int = Field(..., alias="messagesLast30d")
+    delivered_last_30d: int = Field(0, alias="deliveredLast30d")
+    provisioned_by_arara: bool = Field(False, alias="provisionedByArara")
+    waba_id: Optional[str] = Field(None, alias="wabaId")
+    is_coexistence: Optional[bool] = Field(None, alias="isCoexistence")
+    paid_through_at: Optional[datetime] = Field(None, alias="paidThroughAt")
 
 
 class NumbersSlotDTO(BaseModel):
@@ -34,6 +39,7 @@ class NumbersSlotDTO(BaseModel):
 
     used: int
     max: int
+    included: int = 0
     plan_label: str = Field(..., alias="planLabel")
     at_cap: bool = Field(..., alias="atCap")
     no_entitlement: bool = Field(..., alias="noEntitlement")
