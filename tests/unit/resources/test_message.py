@@ -292,3 +292,40 @@ async def test_get_message_async(arara_client, respx_mock):
     )
 
     assert (await arara_client.messages.get_async("msg_123")).id == "msg_123"
+
+
+def test_message_response_exposes_channel_error_code_and_times(
+    arara_client, respx_mock
+):
+    """Test the full message body as the API answers it."""
+    body = accepted(
+        status="FAILED",
+        channel="WHATSAPP",
+        providerErrorCode="131026",
+        times={"createdAt": "2026-12-31T12:00:00Z", "failedAt": None},
+    )
+    respx_mock.get(f"{MESSAGES}/msg_123").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+
+    message = arara_client.messages.get("msg_123")
+
+    assert message.channel == "WHATSAPP"
+    assert message.provider_error_code == "131026"
+    assert message.times.created_at.year == 2026
+    assert message.times.failed_at is None
+
+
+def test_message_response_accepts_null_id_and_times(arara_client, respx_mock):
+    """Test that a null id and null times parse after the send was accepted."""
+    respx_mock.post(MESSAGES).mock(
+        return_value=httpx.Response(
+            202, json=accepted(id=None, status="WAITING_BALANCE", times=None)
+        )
+    )
+
+    message = arara_client.messages.send(SendMessageRequest(receiver="1", body="x"))
+
+    assert message.id is None
+    assert message.times is None
+    assert message.status == "WAITING_BALANCE"

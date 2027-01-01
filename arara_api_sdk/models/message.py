@@ -47,23 +47,41 @@ class SendMessageRequest(BaseModel):
         return _check_variables(value)
 
 
+class MessageTimes(BaseModel):
+    """Instants of a message; each one is null until it happens."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    created_at: Optional[datetime] = Field(None, alias="createdAt")
+    sent_at: Optional[datetime] = Field(None, alias="sentAt")
+    delivered_at: Optional[datetime] = Field(None, alias="deliveredAt")
+    read_at: Optional[datetime] = Field(None, alias="readAt")
+    failed_at: Optional[datetime] = Field(None, alias="failedAt")
+    received_at: Optional[datetime] = Field(None, alias="receivedAt")
+
+
 class MessageResponse(BaseModel):
     """A message as returned by ``POST /v1/messages`` and ``GET /v1/messages/{id}``.
 
-    ``cost`` is null in TEST mode, for scheduled messages and when pricing
-    could not be computed up front.
+    ``status`` is one of ``PENDING``, ``SCHEDULED``, ``PROCESSING``, ``SENT``,
+    ``DELIVERED``, ``READ``, ``FAILED``, ``CANCELED``, ``WAITING_BALANCE`` or
+    ``WAITING_LIMIT``. ``cost`` is null when it was not computed up front and
+    ``times`` is null for queued or held messages.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
-    id: str
+    id: Optional[str] = None
     status: str
     mode: str
+    channel: Optional[str] = None
     sender: Optional[str] = None
     receiver: str
     body: Optional[str] = None
     cost: Optional[Decimal] = None
     reason: Optional[str] = None
+    provider_error_code: Optional[str] = Field(None, alias="providerErrorCode")
+    times: Optional[MessageTimes] = None
 
 
 class BatchMessageItem(BaseModel):
