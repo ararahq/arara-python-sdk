@@ -329,3 +329,56 @@ def test_message_response_accepts_null_id_and_times(arara_client, respx_mock):
     assert message.id is None
     assert message.times is None
     assert message.status == "WAITING_BALANCE"
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({"channel": "sms", "body": "Oi"}, {"channel": "sms", "body": "Oi"}),
+        (
+            {
+                "channel": "email",
+                "subject": "Pedido",
+                "html": "<p>Oi</p>",
+                "reply_to_email": "sac@example.com",
+            },
+            {
+                "channel": "email",
+                "subject": "Pedido",
+                "html": "<p>Oi</p>",
+                "replyToEmail": "sac@example.com",
+            },
+        ),
+        (
+            {"location": {"latitude": -3.7, "longitude": -38.5}},
+            {"location": {"latitude": -3.7, "longitude": -38.5}},
+        ),
+        (
+            {"reaction": {"emoji": "ok", "message_id": "ara_msg_abc"}},
+            {"reaction": {"emoji": "ok", "messageId": "ara_msg_abc"}},
+        ),
+        (
+            {"interactive": {"type": "button", "body": "?", "buttons": []}},
+            {"interactive": {"type": "button", "body": "?", "buttons": []}},
+        ),
+        (
+            {"template_name": "cobranca", "charge": {"referenceId": "r1"}},
+            {"templateName": "cobranca", "charge": {"referenceId": "r1"}},
+        ),
+        (
+            {"body": "Foto", "media_url": "https://example.com/a.png"},
+            {"body": "Foto", "media_url": "https://example.com/a.png"},
+        ),
+    ],
+)
+def test_send_serializes_every_content_type(
+    arara_client, respx_mock, fields, expected
+):
+    """Test the wire names of each channel and content type."""
+    route = respx_mock.post(MESSAGES).mock(
+        return_value=httpx.Response(202, json=accepted())
+    )
+
+    arara_client.messages.send(SendMessageRequest(receiver="1", **fields))
+
+    assert json.loads(route.calls[0].request.content) == {"receiver": "1", **expected}

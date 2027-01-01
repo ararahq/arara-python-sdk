@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,23 +18,55 @@ def _check_variables(values: Optional[List[str]]) -> Optional[List[str]]:
     return values
 
 
+class LocationContent(BaseModel):
+    """A location message."""
+
+    latitude: float
+    longitude: float
+    name: Optional[str] = None
+    address: Optional[str] = None
+
+
+class ReactionContent(BaseModel):
+    """An emoji reaction to an earlier message (``ara_msg_...``)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    emoji: str
+    message_id: str = Field(..., alias="messageId")
+
+
 class SendMessageRequest(BaseModel):
     """Request model for sending a message.
 
-    ``receiver`` accepts ``whatsapp:+55...``, ``+55...`` or digits only; the
-    API normalizes and validates it. ``media_url`` is deprecated (the API drops
-    it on 2027-01-01); send header media as ``variables[0]``.
+    Set exactly one of ``template_name``, ``body`` (or ``html``),
+    ``interactive``, ``location`` or ``reaction``. ``channel`` is ``whatsapp``
+    (default), ``sms`` or ``email``; SMS takes only ``body`` and e-mail takes
+    ``body``/``html``, ``subject`` and ``reply_to_email``. Anything but a
+    template needs an open 24h window on WhatsApp.
+
+    ``media_url`` attaches media to a free-form message and needs ``body`` as
+    the caption. ``scheduled_at`` only works with templates.
     """
 
     model_config = ConfigDict(populate_by_name=True)
 
     receiver: str
     sender: Optional[str] = None
+    channel: Optional[str] = None
     template_name: Optional[str] = Field(None, alias="templateName")
     template_variables: Optional[List[str]] = Field(None, alias="variables")
     smart_link_param: Optional[str] = Field(None, alias="smartLinkParam")
     smart_link_url: Optional[str] = Field(None, alias="smartLinkUrl")
     body: Optional[str] = None
+    subject: Optional[str] = None
+    html: Optional[str] = None
+    reply_to_email: Optional[str] = Field(None, alias="replyToEmail")
+    type: Optional[str] = None
+    interactive: Optional[Dict[str, Any]] = None
+    charge: Optional[Dict[str, Any]] = None
+    location: Optional[LocationContent] = None
+    reaction: Optional[ReactionContent] = None
     reply_to: Optional[str] = Field(None, alias="replyTo")
     media_url: Optional[str] = Field(None, alias="media_url")
     scheduled_at: Optional[datetime] = Field(None, alias="scheduled_at")
