@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class WalletTransactionDTO(BaseModel):
@@ -17,6 +17,11 @@ class WalletTransactionDTO(BaseModel):
     reference_id: Optional[str] = Field(None, alias="referenceId")
     mode: str
     created_at: Optional[datetime] = Field(None, alias="createdAt")
+    has_receipt: bool = Field(False, alias="hasReceipt")
+    fx_rate: Optional[Decimal] = Field(None, alias="fxRate")
+    fx_quote_rate: Optional[Decimal] = Field(None, alias="fxQuoteRate")
+    fx_quoted_at: Optional[datetime] = Field(None, alias="fxQuotedAt")
+    fx_iof_rate: Optional[Decimal] = Field(None, alias="fxIofRate")
 
 
 class WalletTransactionPageDTO(BaseModel):
@@ -49,3 +54,8 @@ class UpdateAutoRechargeRequest(BaseModel):
     enabled: Optional[bool] = None
     threshold: Optional[Decimal] = None
     amount: Optional[Decimal] = None
+
+    @field_serializer("threshold", "amount", when_used="json-unless-none")
+    def serialize_money(self, value: Decimal) -> float:
+        """Send money as a JSON number, as the API does."""
+        return float(value)

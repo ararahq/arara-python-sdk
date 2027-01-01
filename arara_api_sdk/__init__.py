@@ -13,6 +13,7 @@ from arara_api_sdk.exceptions import (
     AraraUnprocessableError,
     AraraValidationError,
 )
+from arara_api_sdk.webhooks import verify_webhook_signature
 
 __all__ = [
     "AraraClient",
@@ -28,4 +29,5 @@ __all__ = [
     "AraraServerError",
     "AraraConnectionError",
     "AraraTimeoutError",
+    "verify_webhook_signature",
 ]

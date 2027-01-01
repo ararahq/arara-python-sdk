@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 
 class CampaignContactRequest(BaseModel):
@@ -14,7 +14,11 @@ class CampaignContactRequest(BaseModel):
 
 
 class CampaignRequest(BaseModel):
-    """Request model for creating a campaign."""
+    """Request model for creating a campaign.
+
+    ``scheduled_at`` needs a timezone. ``ab_test`` is deprecated: the API
+    refuses campaigns that send it.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -22,7 +26,7 @@ class CampaignRequest(BaseModel):
     template_name: str = Field(..., alias="templateName")
     sender: Optional[str] = None
     contacts: List[CampaignContactRequest]
-    scheduled_at: Optional[datetime] = Field(None, alias="scheduledAt")
+    scheduled_at: Optional[AwareDatetime] = Field(None, alias="scheduledAt")
     ab_test: Optional[Dict[str, Any]] = Field(None, alias="abTest")
 
 
@@ -56,6 +60,7 @@ class CampaignListItem(BaseModel):
     total_cost: Decimal = Field(..., alias="totalCost")
     scheduled_at: Optional[datetime] = Field(None, alias="scheduledAt")
     created_at: Optional[datetime] = Field(None, alias="createdAt")
+    sender_number: Optional[str] = Field(None, alias="senderNumber")
 
 
 class CampaignBlockReason(BaseModel):

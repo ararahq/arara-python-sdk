@@ -19,13 +19,13 @@ Requer Python 3.8 ou superior.
 
 ## Autenticação
 
-Autenticação por API key (`Bearer ara_live_...`), criada no painel da Arara. Sem chave no construtor, o SDK lê `ARARA_API_KEY`.
+Autenticação por API key (`Bearer ara_live_...`), criada no painel da Arara. Sem chave no construtor, o SDK lê `ARARA_API_KEY`. Não há chave nem modo de teste: todo envio é real.
 
 ```bash
 export ARARA_API_KEY="ara_live_..."
 ```
 
-Algumas áreas exigem chave com permissão **ADMIN**: `contacts`, `conversations`, `wallet` e `auth.me()`. Com chave sem essa permissão a API responde 403 sem envelope e o SDK levanta `AraraForbiddenError` (a chave é válida, só não tem permissão).
+Algumas áreas exigem chave com permissão **ADMIN**: `contacts`, `conversations`, `wallet` e `auth.me()`. Com chave sem essa permissão a API responde 403 sem envelope e o SDK levanta `AraraForbiddenError` (a chave é válida, só não tem permissão). Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel. Chave inválida, revogada ou expirada responde 401 (`AraraAuthError`).
 
 ## Uso rápido
 
@@ -45,7 +45,7 @@ with AraraClient() as client:
     print(response.id, response.status, response.cost)
 ```
 
-`receiver` aceita `whatsapp:+5511...`, `+5511...` ou só dígitos. `cost` pode vir `None` (modo TEST, mensagem agendada).
+`receiver` aceita `whatsapp:+5511...`, `+5511...` ou só dígitos. `cost` e `times` podem vir `None` (mensagem agendada ou ainda na fila), assim como `id`.
 
 Assíncrono:
 
@@ -64,11 +64,42 @@ async def main():
 asyncio.run(main())
 ```
 
+Além de template e texto, `send` aceita `interactive`, `location`, `reaction`, `charge` e os canais `sms` e `email`:
+
+```python
+client.messages.send(SendMessageRequest(receiver="+5511987654321", channel="sms", body="Seu código é 1234"))
+client.messages.send(
+    SendMessageRequest(
+        receiver="cliente@example.com",
+        channel="email",
+        subject="Pedido enviado",
+        html="<p>Saiu para entrega.</p>",
+    )
+)
+```
+
+Fora template, o envio por WhatsApp exige a janela de 24h aberta. `media_url` vai junto de `body` (legenda). `scheduled_at` vale só para template e precisa ter fuso.
+
+## Webhooks
+
+```python
+from arara_api_sdk import verify_webhook_signature
+
+ok = verify_webhook_signature(
+    payload=request_body_bytes,  # corpo cru, antes de interpretar o JSON
+    signature=headers["X-Arara-Signature"],
+    timestamp=headers["X-Arara-Timestamp"],
+    secret=os.environ["ARARA_WEBHOOK_SECRET"],  # whsec_..., do painel
+)
+```
+
+Por padrão, entregas com mais de 5 minutos de diferença são recusadas (`tolerance_seconds`). A entrega é repetida em caso de falha: deduplique por `X-Arara-Delivery-Id`.
+
 ## Idempotência e retries
 
 `messages.send`, `messages.send_batch` e `campaigns.create` sempre mandam `Idempotency-Key`. Se você não passar `idempotency_key`, o SDK gera um UUID v4 por chamada e usa a mesma chave em todas as tentativas daquela chamada: um timeout depois de a API aceitar não vira envio duplicado.
 
-Timeout, erro de conexão, 5xx e 429 são repetidos até `max_retries` (backoff exponencial, ou o `Retry-After` do 429). GET, PUT e DELETE repetem livremente; POST e PATCH só repetem quando levam `Idempotency-Key` não vazia (chave só com espaços conta como ausente; nos métodos do SDK ela é trocada por um UUID gerado).
+Timeout, erro de conexão, 5xx e 429 são repetidos até `max_retries` (backoff exponencial, ou o `Retry-After` do 429 e do 503). `Retry-After` acima de 60s e `MARKETING_FREQUENCY_EXCEEDED` não são repetidos. GET, PUT e DELETE repetem livremente; POST e PATCH só repetem quando levam `Idempotency-Key` não vazia (chave só com espaços conta como ausente; nos métodos do SDK ela é trocada por um UUID gerado).
 
 ## Recursos
 
@@ -76,11 +107,11 @@ Timeout, erro de conexão, 5xx e 429 são repetidos até `max_retries` (backoff 
 client.auth.me()                                   # GET /auth/me (ADMIN)
 
 client.messages.send(request, idempotency_key=None)
-client.messages.send_batch(batch_request)          # até 1000 destinatários
+client.messages.send_batch(batch_request)          # até 1000 destinatários, um sender por lote
 client.messages.get(message_id)
 client.messages.list_by_batch(batch_id)
 
-page = client.templates.list(name=None, status=None, page=0, size=50)
+page = client.templates.list(name=None, status=None, page=0, size=50, number_id=None)
 page.data, page.pagination.total_pages
 client.templates.create(CreateTemplateRequest(name=..., category="UTILITY", body="Olá {{1}}", samples={"1": "Ana"}))
 client.templates.get(template_id)                  # sempre pelo id (UUID)
@@ -89,7 +120,7 @@ client.templates.analytics(template_id, period="30d")
 client.templates.delete(template_id)
 
 client.campaigns.create(campaign_request, idempotency_key=None)
-client.campaigns.list(page=0, size=20, status=None)   # content, total_pages, total_elements
+client.campaigns.list(page=0, size=20, status=None, number_id=None)   # content, total_pages, total_elements
 client.campaigns.get(campaign_id)
 client.campaigns.cancel(campaign_id)
 
@@ -99,7 +130,8 @@ client.opt_outs.get("+5511987654321")
 client.opt_outs.delete("+5511987654321")
 
 client.smart_links.list(page=0, size=50)           # Page com data e pagination
-client.contacts, client.conversations, client.numbers, client.wallet
+client.wallet.transactions(date_from="2026-12-01", date_to="2026-12-31")
+client.contacts, client.conversations, client.numbers
 ```
 
 Para achar um template pelo nome, use `client.templates.list(name="...")` e pegue o `id` do resultado.
@@ -108,12 +140,12 @@ Todo método tem a versão `_async` (`send_async`, `list_async`, ...).
 
 ## Erros
 
-Todo erro herda de `AraraError` e traz `status_code`, `code`, `message`, `details` e `retry_after`, lidos do envelope `{"error": {"code", "message", "details"}}`.
+Todo erro herda de `AraraError` e traz `status_code`, `code`, `message`, `details` e `retry_after`, lidos do envelope `{"error": {"code", "message", "details"}}` (ou de `{"error": "..."}`, em algumas rotas). Contato inexistente responde 422, não 404.
 
 | Situação | Exceção |
 |---|---|
 | 401 | `AraraAuthError` |
-| 403 sem envelope (corpo do Spring `{timestamp, status, error, path}` ou vazio): chave inválida, sem permissão (ex.: não ADMIN) ou rota fora da allowlist | `AraraForbiddenError` (mensagem = campo `error` do corpo) |
+| 403 sem envelope (`{timestamp, status, error, path}` ou vazio): sem permissão (ex.: não ADMIN) ou rota inexistente | `AraraForbiddenError` (mensagem = campo `error` do corpo) |
 | 403 `PLAN_FEATURE_LOCKED` | `AraraPlanFeatureLockedError` (`feature`, `current_plan`, `upgrade_to`) |
 | 403 com outro código (`PLAN_LIMIT_REACHED`, `ACCOUNT_NOT_ACTIVATED`...) | `AraraApiError` (com `code`) |
 | 400 | `AraraValidationError` |

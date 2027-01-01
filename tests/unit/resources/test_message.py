@@ -292,3 +292,157 @@ async def test_get_message_async(arara_client, respx_mock):
     )
 
     assert (await arara_client.messages.get_async("msg_123")).id == "msg_123"
+
+
+def test_message_response_exposes_channel_error_code_and_times(
+    arara_client, respx_mock
+):
+    """Test the full message body as the API answers it."""
+    body = accepted(
+        status="FAILED",
+        channel="WHATSAPP",
+        providerErrorCode="131026",
+        times={"createdAt": "2026-12-31T12:00:00Z", "failedAt": None},
+    )
+    respx_mock.get(f"{MESSAGES}/msg_123").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+
+    message = arara_client.messages.get("msg_123")
+
+    assert message.channel == "WHATSAPP"
+    assert message.provider_error_code == "131026"
+    assert message.times.created_at.year == 2026
+    assert message.times.failed_at is None
+
+
+def test_message_response_accepts_null_id_and_times(arara_client, respx_mock):
+    """Test that a null id and null times parse after the send was accepted."""
+    respx_mock.post(MESSAGES).mock(
+        return_value=httpx.Response(
+            202, json=accepted(id=None, status="WAITING_BALANCE", times=None)
+        )
+    )
+
+    message = arara_client.messages.send(SendMessageRequest(receiver="1", body="x"))
+
+    assert message.id is None
+    assert message.times is None
+    assert message.status == "WAITING_BALANCE"
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({"channel": "sms", "body": "Oi"}, {"channel": "sms", "body": "Oi"}),
+        (
+            {
+                "channel": "email",
+                "subject": "Pedido",
+                "html": "<p>Oi</p>",
+                "reply_to_email": "sac@example.com",
+            },
+            {
+                "channel": "email",
+                "subject": "Pedido",
+                "html": "<p>Oi</p>",
+                "replyToEmail": "sac@example.com",
+            },
+        ),
+        (
+            {"location": {"latitude": -3.7, "longitude": -38.5}},
+            {"location": {"latitude": -3.7, "longitude": -38.5}},
+        ),
+        (
+            {"reaction": {"emoji": "ok", "message_id": "ara_msg_abc"}},
+            {"reaction": {"emoji": "ok", "messageId": "ara_msg_abc"}},
+        ),
+        (
+            {"interactive": {"type": "button", "body": "?", "buttons": []}},
+            {"interactive": {"type": "button", "body": "?", "buttons": []}},
+        ),
+        (
+            {"template_name": "cobranca", "charge": {"referenceId": "r1"}},
+            {"templateName": "cobranca", "charge": {"referenceId": "r1"}},
+        ),
+        (
+            {"body": "Foto", "media_url": "https://example.com/a.png"},
+            {"body": "Foto", "media_url": "https://example.com/a.png"},
+        ),
+    ],
+)
+def test_send_serializes_every_content_type(
+    arara_client, respx_mock, fields, expected
+):
+    """Test the wire names of each channel and content type."""
+    route = respx_mock.post(MESSAGES).mock(
+        return_value=httpx.Response(202, json=accepted())
+    )
+
+    arara_client.messages.send(SendMessageRequest(receiver="1", **fields))
+
+    assert json.loads(route.calls[0].request.content) == {"receiver": "1", **expected}
+
+
+def test_batch_sends_sender_and_per_item_links_and_media():
+    """Test the wire names of the batch request."""
+    request = BatchMessageRequest(
+        template_name="t",
+        sender="+5511900000000",
+        messages=[
+            BatchMessageItem(
+                receiver="1",
+                smart_link_param="p",
+                smart_link_url="https://example.com",
+                media_url="https://example.com/a.png",
+            )
+        ],
+    )
+
+    assert request.model_dump(by_alias=True, exclude_none=True) == {
+        "templateName": "t",
+        "sender": "+5511900000000",
+        "messages": [
+            {
+                "receiver": "1",
+                "smartLinkParam": "p",
+                "smartLinkUrl": "https://example.com",
+                "mediaUrl": "https://example.com/a.png",
+            }
+        ],
+    }
+
+
+def test_batch_moves_a_common_item_sender_to_the_request():
+    """Test that a sender set on every item is not lost."""
+    items = [
+        BatchMessageItem(receiver="1", sender="+5511900000000"),
+        BatchMessageItem(receiver="2", sender="+5511900000000"),
+    ]
+
+    body = BatchMessageRequest(template_name="t", messages=items).model_dump(
+        by_alias=True, exclude_none=True
+    )
+
+    assert body["sender"] == "+5511900000000"
+    assert body["messages"] == [{"receiver": "1"}, {"receiver": "2"}]
+
+
+@pytest.mark.parametrize("other", [None, "+5511911111111"])
+def test_batch_rejects_senders_that_differ_between_items(other):
+    """Test that a batch cannot silently leave from another number."""
+    items = [
+        BatchMessageItem(receiver="1", sender="+5511900000000"),
+        BatchMessageItem(receiver="2", sender=other),
+    ]
+
+    with pytest.raises(ValidationError):
+        BatchMessageRequest(template_name="t", messages=items)
+
+
+def test_scheduled_at_without_timezone_is_rejected():
+    """Test that a naive datetime fails locally: the API requires an offset."""
+    with pytest.raises(ValidationError):
+        SendMessageRequest(
+            receiver="1", template_name="t", scheduled_at="2026-12-25T10:00:00"
+        )

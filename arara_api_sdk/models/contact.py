@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
@@ -108,6 +109,19 @@ class ContactsReactivationResponse(BaseModel):
     candidates: List[ContactsReactivationCandidate]
 
 
+class ContactMessageTimes(BaseModel):
+    """Instants of a message in a contact's history."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    created_at: Optional[datetime] = Field(None, alias="createdAt")
+    sent_at: Optional[datetime] = Field(None, alias="sentAt")
+    delivered_at: Optional[datetime] = Field(None, alias="deliveredAt")
+    read_at: Optional[datetime] = Field(None, alias="readAt")
+    failed_at: Optional[datetime] = Field(None, alias="failedAt")
+    received_at: Optional[datetime] = Field(None, alias="receivedAt")
+
+
 class ContactMessageItem(BaseModel):
     """A single message in a contact's history."""
 
@@ -119,6 +133,8 @@ class ContactMessageItem(BaseModel):
     template_name: Optional[str] = Field(None, alias="templateName")
     body: Optional[str] = None
     created_at: str = Field(..., alias="createdAt")
+    contacts: Optional[List[Dict[str, Any]]] = None
+    times: Optional[ContactMessageTimes] = None
 
 
 class ContactMessagesResponse(BaseModel):

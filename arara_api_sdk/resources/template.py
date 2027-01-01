@@ -17,7 +17,11 @@ TemplatePage = Page[TemplateResponse]
 
 
 def _list_params(
-    name: Optional[str], status: Optional[str], page: int, size: int
+    name: Optional[str],
+    status: Optional[str],
+    page: int,
+    size: int,
+    number_id: Optional[str],
 ) -> Dict[str, Any]:
     """Build the query string of ``GET /v1/templates``."""
     params: Dict[str, Any] = {"page": page, "size": size}
@@ -25,6 +29,8 @@ def _list_params(
         params["name"] = name
     if status:
         params["status"] = status
+    if number_id:
+        params["numberId"] = number_id
     return params
 
 
@@ -59,13 +65,14 @@ class TemplateResource(BaseResource):
         status: Optional[str] = None,
         page: int = 0,
         size: int = DEFAULT_TEMPLATE_PAGE_SIZE,
+        number_id: Optional[str] = None,
     ) -> TemplatePage:
         """GET /v1/templates — one page ``{data, pagination}`` of templates."""
         return self._http.request(
             "GET",
             _TEMPLATES,
             response_model=TemplatePage,
-            params=_list_params(name, status, page, size),
+            params=_list_params(name, status, page, size, number_id),
         )
 
     async def list_async(
@@ -74,13 +81,14 @@ class TemplateResource(BaseResource):
         status: Optional[str] = None,
         page: int = 0,
         size: int = DEFAULT_TEMPLATE_PAGE_SIZE,
+        number_id: Optional[str] = None,
     ) -> TemplatePage:
         """GET /v1/templates — one page of templates, asynchronously."""
         return await self._http.arequest(
             "GET",
             _TEMPLATES,
             response_model=TemplatePage,
-            params=_list_params(name, status, page, size),
+            params=_list_params(name, status, page, size, number_id),
         )
 
     def get(self, template_id: UUID) -> TemplateResponse:
