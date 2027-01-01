@@ -382,3 +382,59 @@ def test_send_serializes_every_content_type(
     arara_client.messages.send(SendMessageRequest(receiver="1", **fields))
 
     assert json.loads(route.calls[0].request.content) == {"receiver": "1", **expected}
+
+
+def test_batch_sends_sender_and_per_item_links_and_media():
+    """Test the wire names of the batch request."""
+    request = BatchMessageRequest(
+        template_name="t",
+        sender="+5511900000000",
+        messages=[
+            BatchMessageItem(
+                receiver="1",
+                smart_link_param="p",
+                smart_link_url="https://example.com",
+                media_url="https://example.com/a.png",
+            )
+        ],
+    )
+
+    assert request.model_dump(by_alias=True, exclude_none=True) == {
+        "templateName": "t",
+        "sender": "+5511900000000",
+        "messages": [
+            {
+                "receiver": "1",
+                "smartLinkParam": "p",
+                "smartLinkUrl": "https://example.com",
+                "mediaUrl": "https://example.com/a.png",
+            }
+        ],
+    }
+
+
+def test_batch_moves_a_common_item_sender_to_the_request():
+    """Test that a sender set on every item is not lost."""
+    items = [
+        BatchMessageItem(receiver="1", sender="+5511900000000"),
+        BatchMessageItem(receiver="2", sender="+5511900000000"),
+    ]
+
+    body = BatchMessageRequest(template_name="t", messages=items).model_dump(
+        by_alias=True, exclude_none=True
+    )
+
+    assert body["sender"] == "+5511900000000"
+    assert body["messages"] == [{"receiver": "1"}, {"receiver": "2"}]
+
+
+@pytest.mark.parametrize("other", [None, "+5511911111111"])
+def test_batch_rejects_senders_that_differ_between_items(other):
+    """Test that a batch cannot silently leave from another number."""
+    items = [
+        BatchMessageItem(receiver="1", sender="+5511900000000"),
+        BatchMessageItem(receiver="2", sender=other),
+    ]
+
+    with pytest.raises(ValidationError):
+        BatchMessageRequest(template_name="t", messages=items)

@@ -2,7 +2,13 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 MAX_BATCH_SIZE = 1000
 FORBIDDEN_VARIABLE_CHARS = ("\n", "\r", "\t")
@@ -117,13 +123,20 @@ class MessageResponse(BaseModel):
 
 
 class BatchMessageItem(BaseModel):
-    """One recipient of a batch send."""
+    """One recipient of a batch send.
+
+    ``sender`` is deprecated: a batch leaves from one number, set on
+    ``BatchMessageRequest.sender``.
+    """
 
     model_config = ConfigDict(populate_by_name=True)
 
     receiver: str
     variables: Optional[List[str]] = None
-    sender: Optional[str] = None
+    sender: Optional[str] = Field(None, exclude=True)
+    smart_link_param: Optional[str] = Field(None, alias="smartLinkParam")
+    smart_link_url: Optional[str] = Field(None, alias="smartLinkUrl")
+    media_url: Optional[str] = Field(None, alias="mediaUrl")
 
     @field_validator("variables")
     @classmethod
@@ -138,9 +151,22 @@ class BatchMessageRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     template_name: str = Field(..., alias="templateName")
+    sender: Optional[str] = None
     messages: List[BatchMessageItem] = Field(
         ..., min_length=1, max_length=MAX_BATCH_SIZE
     )
+
+    @model_validator(mode="after")
+    def lift_item_sender(self) -> "BatchMessageRequest":
+        """Move a sender repeated on every item to the request, where it counts."""
+        senders = {item.sender for item in self.messages}
+        if senders == {None}:
+            return self
+        common = senders.pop() if len(senders) == 1 else None
+        if common is None or self.sender not in (None, common):
+            raise ValueError("A batch has one sender: set BatchMessageRequest.sender")
+        self.sender = common
+        return self
 
 
 class BatchMessageItemResponse(BaseModel):
