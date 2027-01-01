@@ -395,3 +395,17 @@ def test_http_client_does_not_retry_post_with_blank_idempotency_key(
             "POST", "/post-blank", json={}, headers={"Idempotency-Key": blank}
         )
     assert route.call_count == 1
+
+
+def test_http_client_reads_code_from_flat_error_body(http_client, respx_mock):
+    """Test the {"error": code, "message": text} shape."""
+    respx_mock.get("https://api.arara.test/flat").mock(
+        return_value=httpx.Response(
+            400, json={"error": "configure_webhook_first", "message": "Configure"}
+        )
+    )
+
+    with pytest.raises(AraraValidationError) as exc:
+        http_client.request("GET", "/flat")
+    assert exc.value.code == "configure_webhook_first"
+    assert exc.value.message == "Configure"

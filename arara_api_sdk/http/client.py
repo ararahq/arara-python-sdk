@@ -169,8 +169,9 @@ class HttpClient:
         """Extract code, message and details from an API error body.
 
         The Arara envelope is ``{"error": {"code", "message", "details"}}``.
-        Bodies where ``error``/``message`` carry a bare string are still
-        accepted, so older deployments and non-JSON responses keep working.
+        Some routes answer ``{"error": "<text>"}`` or
+        ``{"error": "<code>", "message": "<text>"}``; non-JSON and empty bodies
+        are accepted too.
         """
         if not isinstance(error_data, dict):
             return None, str(error_data) or UNKNOWN_ERROR_MESSAGE, {}
@@ -182,6 +183,9 @@ class HttpClient:
         details = source.get("details")
 
         message = source.get("message")
+        # Flat shape {"error": "<code>", "message": "<text>"}.
+        if isinstance(envelope, str) and isinstance(message, str) and message:
+            code = envelope
         if not isinstance(message, str) or not message:
             message = envelope if isinstance(envelope, str) else None
         if not isinstance(message, str) or not message:
