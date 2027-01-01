@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.1.0 - 2026-12-31
+
+Alinha o SDK à API atual.
+
+### Novo
+- `SendMessageRequest` envia `channel` (`sms`, `email`), `subject`, `html`, `reply_to_email`, `interactive`, `location`, `reaction`, `charge` e `type`.
+- `MessageResponse` traz `channel`, `provider_error_code` e `times`.
+- `verify_webhook_signature`.
+- `BatchMessageRequest.sender`; itens do lote aceitam `smart_link_param`, `smart_link_url` e `media_url`.
+- Resposta de conversa aceita `media_url`.
+- Filtro `number_id` em templates e campanhas, período em `wallet.transactions`, `number_id` na criação de template e campos novos em números, carteira, templates, campanhas e contatos.
+
+### Correções
+- `conversations.reply` e `wallet.update_auto_recharge` quebravam ao montar o JSON.
+- `code` é lido do corpo `{"error": "...", "message": "..."}`.
+- `Retry-After` é respeitado também no 503; `MARKETING_FREQUENCY_EXCEEDED` não é repetido.
+- `MessageResponse.id` pode ser nulo.
+
+### Atenção
+- `BatchMessageItem.sender` está obsoleto. Quando todos os itens têm o mesmo valor, ele passa para o lote; valores diferentes agora levantam erro (antes eram ignorados).
+- `scheduled_at` sem fuso agora levanta erro antes da chamada.
+- `CampaignRequest.ab_test` está obsoleto: a API recusa.
+
 ## 2.0.1 - 2026-11-15
 
 Descrição do pacote e README alinhados à descrição atual da AraraHQ. Sem mudança de código.
