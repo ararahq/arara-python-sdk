@@ -42,6 +42,7 @@ RETRYABLE_EXCEPTIONS = (
 MAX_RETRY_AFTER_SECONDS = 60
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 PLAN_FEATURE_LOCKED = "PLAN_FEATURE_LOCKED"
+MARKETING_FREQUENCY_EXCEEDED = "MARKETING_FREQUENCY_EXCEEDED"
 RETRY_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "PUT", "DELETE"})
 
 _STATUS_ERRORS: Dict[int, Type[AraraError]] = {
@@ -67,12 +68,15 @@ def _exception_from(retry_state: RetryCallState) -> Optional[BaseException]:
 def _should_retry(retry_state: RetryCallState) -> bool:
     """Retry transport errors, 5xx and 429.
 
-    A 429 whose Retry-After exceeds the cap is not worth sleeping on: retrying
-    earlier than the server asked just burns an attempt, and blocking the caller
-    for that long is worse than surfacing the error.
+    A Retry-After above the cap is not worth sleeping on: retrying earlier than
+    the server asked just burns an attempt, and blocking the caller for that
+    long is worse than surfacing the error. A marketing frequency refusal lasts
+    for hours and carries no Retry-After, so it is never retried.
     """
     exception = _exception_from(retry_state)
-    if isinstance(exception, AraraRateLimitError):
+    if isinstance(exception, (AraraRateLimitError, AraraServerError)):
+        if exception.code == MARKETING_FREQUENCY_EXCEEDED:
+            return False
         return (
             exception.retry_after is None
             or exception.retry_after <= MAX_RETRY_AFTER_SECONDS
@@ -116,10 +120,11 @@ def _error_class(status_code: int, code: Optional[str]) -> Type[AraraError]:
 
 
 def _wait_strategy(retry_state: RetryCallState) -> float:
-    """Honor Retry-After on 429, fall back to exponential backoff."""
+    """Honor Retry-After on 429 and 5xx, fall back to exponential backoff."""
     exception = _exception_from(retry_state)
-    if isinstance(exception, AraraRateLimitError) and exception.retry_after is not None:
-        return float(exception.retry_after)
+    if isinstance(exception, (AraraRateLimitError, AraraServerError)):
+        if exception.retry_after is not None:
+            return float(exception.retry_after)
     return _EXPONENTIAL_BACKOFF(retry_state)
 
 

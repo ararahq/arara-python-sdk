@@ -409,3 +409,50 @@ def test_http_client_reads_code_from_flat_error_body(http_client, respx_mock):
         http_client.request("GET", "/flat")
     assert exc.value.code == "configure_webhook_first"
     assert exc.value.message == "Configure"
+
+
+def test_http_client_waits_retry_after_on_503(
+    http_client, respx_mock, recorded_sleeps
+):
+    """Test that a 503 honours Retry-After."""
+    route = respx_mock.get("https://api.arara.test/503").mock(
+        side_effect=[
+            httpx.Response(503, headers={"Retry-After": "5"}),
+            httpx.Response(200, json={}),
+        ]
+    )
+
+    http_client.request("GET", "/503")
+
+    assert route.call_count == 2
+    assert recorded_sleeps == [5.0]
+
+
+def test_http_client_does_not_retry_503_asking_for_a_long_wait(
+    http_client, respx_mock, recorded_sleeps
+):
+    """Test that a long Retry-After on 503 surfaces instead of blocking."""
+    route = respx_mock.get("https://api.arara.test/503-long").mock(
+        return_value=httpx.Response(503, headers={"Retry-After": "600"})
+    )
+
+    with pytest.raises(AraraError):
+        http_client.request("GET", "/503-long")
+    assert route.call_count == 1
+
+
+def test_http_client_does_not_retry_marketing_frequency_limit(
+    http_client, respx_mock, recorded_sleeps
+):
+    """Test that the marketing frequency refusal is not retried."""
+    route = respx_mock.post("https://api.arara.test/marketing").mock(
+        return_value=httpx.Response(
+            429, json={"error": {"code": "MARKETING_FREQUENCY_EXCEEDED"}}
+        )
+    )
+
+    with pytest.raises(AraraRateLimitError):
+        http_client.request(
+            "POST", "/marketing", json={}, headers={"Idempotency-Key": "k"}
+        )
+    assert route.call_count == 1
