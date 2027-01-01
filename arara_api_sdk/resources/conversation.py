@@ -70,7 +70,7 @@ class ConversationResource(BaseResource):
         return self._http.request(
             "POST",
             f"{_BASE}/reply",
-            json=request.model_dump(mode="json", by_alias=True),
+            json=request.model_dump(mode="json", by_alias=True, exclude_none=True),
         )
 
     async def reply_async(self, request: ConversationReplyRequest) -> Dict[str, Any]:
@@ -78,7 +78,7 @@ class ConversationResource(BaseResource):
         return await self._http.arequest(
             "POST",
             f"{_BASE}/reply",
-            json=request.model_dump(mode="json", by_alias=True),
+            json=request.model_dump(mode="json", by_alias=True, exclude_none=True),
         )
 
     def update_status(self, conversation_id: str, status: str) -> Dict[str, Any]:
