@@ -2,6 +2,9 @@
 
 ## 2.1.0 - 2026-12-31
 
+### Permissões
+- Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel. O método continua no SDK e a consulta não mudou.
+
 Alinha o SDK à API atual.
 
 ### Novo

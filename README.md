@@ -25,7 +25,7 @@ Autenticação por API key (`Bearer ara_live_...`), criada no painel da Arara. S
 export ARARA_API_KEY="ara_live_..."
 ```
 
-Algumas áreas exigem chave com permissão **ADMIN**: `contacts`, `conversations`, `wallet` e `auth.me()`. Com chave sem essa permissão a API responde 403 sem envelope e o SDK levanta `AraraForbiddenError` (a chave é válida, só não tem permissão). Chave inválida, revogada ou expirada responde 401 (`AraraAuthError`).
+Algumas áreas exigem chave com permissão **ADMIN**: `contacts`, `conversations`, `wallet` e `auth.me()`. Com chave sem essa permissão a API responde 403 sem envelope e o SDK levanta `AraraForbiddenError` (a chave é válida, só não tem permissão). Só uma pessoa logada altera a recarga automática: a API recusa essa escrita a chaves de API (`403 DASHBOARD_ONLY`). Altere pelo painel. Chave inválida, revogada ou expirada responde 401 (`AraraAuthError`).
 
 ## Uso rápido
 

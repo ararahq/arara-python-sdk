@@ -72,7 +72,11 @@ class WalletResource(BaseResource):
     def update_auto_recharge(
         self, request: UpdateAutoRechargeRequest
     ) -> AutoRechargeSettingsDTO:
-        """PATCH /v1/wallet/auto-recharge — updates settings synchronously."""
+        """PATCH /v1/wallet/auto-recharge — updates settings synchronously.
+
+        Only a signed-in person can change this: the API refuses it to API
+        keys (403 DASHBOARD_ONLY). Change it in the dashboard.
+        """
         return self._http.request(
             "PATCH", "/v1/wallet/auto-recharge",
             response_model=AutoRechargeSettingsDTO,
@@ -82,7 +86,11 @@ class WalletResource(BaseResource):
     async def update_auto_recharge_async(
         self, request: UpdateAutoRechargeRequest
     ) -> AutoRechargeSettingsDTO:
-        """PATCH /v1/wallet/auto-recharge — updates settings asynchronously."""
+        """PATCH /v1/wallet/auto-recharge — updates settings asynchronously.
+
+        Only a signed-in person can change this: the API refuses it to API
+        keys (403 DASHBOARD_ONLY). Change it in the dashboard.
+        """
         return await self._http.arequest(
             "PATCH", "/v1/wallet/auto-recharge",
             response_model=AutoRechargeSettingsDTO,
