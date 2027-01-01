@@ -3,6 +3,7 @@ from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -75,7 +76,7 @@ class SendMessageRequest(BaseModel):
     reaction: Optional[ReactionContent] = None
     reply_to: Optional[str] = Field(None, alias="replyTo")
     media_url: Optional[str] = Field(None, alias="media_url")
-    scheduled_at: Optional[datetime] = Field(None, alias="scheduled_at")
+    scheduled_at: Optional[AwareDatetime] = Field(None, alias="scheduled_at")
     mode: Optional[str] = None
 
     @field_validator("template_variables")

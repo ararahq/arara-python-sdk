@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from arara_api_sdk.models.campaign import CampaignContactRequest, CampaignRequest
 
@@ -156,3 +157,14 @@ async def test_get_and_cancel_campaign_async(arara_client, respx_mock):
 
     assert (await arara_client.campaigns.get_async(CAMPAIGN_ID)).name == "Black Friday"
     assert await arara_client.campaigns.cancel_async(CAMPAIGN_ID) is None
+
+
+def test_campaign_scheduled_at_without_timezone_is_rejected():
+    """Test that a naive datetime fails locally: the API requires an offset."""
+    with pytest.raises(ValidationError):
+        CampaignRequest(
+            name="x",
+            template_name="t",
+            contacts=[CampaignContactRequest(to="1")],
+            scheduled_at="2026-12-25T10:00:00",
+        )

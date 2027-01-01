@@ -438,3 +438,11 @@ def test_batch_rejects_senders_that_differ_between_items(other):
 
     with pytest.raises(ValidationError):
         BatchMessageRequest(template_name="t", messages=items)
+
+
+def test_scheduled_at_without_timezone_is_rejected():
+    """Test that a naive datetime fails locally: the API requires an offset."""
+    with pytest.raises(ValidationError):
+        SendMessageRequest(
+            receiver="1", template_name="t", scheduled_at="2026-12-25T10:00:00"
+        )
