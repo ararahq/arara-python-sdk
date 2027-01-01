@@ -68,13 +68,17 @@ class ConversationResource(BaseResource):
     def reply(self, request: ConversationReplyRequest) -> Dict[str, Any]:
         """POST /v1/conversations/reply — sends a session reply synchronously."""
         return self._http.request(
-            "POST", f"{_BASE}/reply", json=request.model_dump(by_alias=True)
+            "POST",
+            f"{_BASE}/reply",
+            json=request.model_dump(mode="json", by_alias=True),
         )
 
     async def reply_async(self, request: ConversationReplyRequest) -> Dict[str, Any]:
         """POST /v1/conversations/reply — sends a session reply asynchronously."""
         return await self._http.arequest(
-            "POST", f"{_BASE}/reply", json=request.model_dump(by_alias=True)
+            "POST",
+            f"{_BASE}/reply",
+            json=request.model_dump(mode="json", by_alias=True),
         )
 
     def update_status(self, conversation_id: str, status: str) -> Dict[str, Any]:

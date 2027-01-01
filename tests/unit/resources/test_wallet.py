@@ -1,7 +1,14 @@
+import json
+
 import httpx
 import pytest
 
+from arara_api_sdk.models.wallet import UpdateAutoRechargeRequest
+
 TX = "https://api.arara.test/v1/wallet/transactions"
+
+AUTO_RECHARGE = "https://api.arara.test/v1/wallet/auto-recharge"
+SETTINGS = {"enabled": True, "threshold": 10, "amount": 50}
 
 REAL_PAGE = {
     "content": [
@@ -42,3 +49,34 @@ async def test_wallet_transactions_async(arara_client, respx_mock):
     page = await arara_client.wallet.transactions_async()
 
     assert page.total_pages == 1
+
+
+def test_update_auto_recharge_sends_amounts_as_numbers(arara_client, respx_mock):
+    """Test that Decimal fields are serialized as JSON numbers."""
+    route = respx_mock.patch(AUTO_RECHARGE).mock(
+        return_value=httpx.Response(200, json=SETTINGS)
+    )
+
+    arara_client.wallet.update_auto_recharge(
+        UpdateAutoRechargeRequest(enabled=True, threshold="10.5", amount=50)
+    )
+
+    assert json.loads(route.calls[0].request.content) == {
+        "enabled": True,
+        "threshold": 10.5,
+        "amount": 50.0,
+    }
+
+
+@pytest.mark.asyncio
+async def test_update_auto_recharge_async(arara_client, respx_mock):
+    """Test the async update path."""
+    route = respx_mock.patch(AUTO_RECHARGE).mock(
+        return_value=httpx.Response(200, json=SETTINGS)
+    )
+
+    await arara_client.wallet.update_auto_recharge_async(
+        UpdateAutoRechargeRequest(amount=100)
+    )
+
+    assert json.loads(route.calls[0].request.content) == {"amount": 100.0}

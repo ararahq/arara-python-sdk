@@ -48,7 +48,7 @@ class WalletResource(BaseResource):
         return self._http.request(
             "PATCH", "/v1/wallet/auto-recharge",
             response_model=AutoRechargeSettingsDTO,
-            json=request.model_dump(by_alias=True, exclude_none=True),
+            json=request.model_dump(mode="json", by_alias=True, exclude_none=True),
         )
 
     async def update_auto_recharge_async(
@@ -58,5 +58,5 @@ class WalletResource(BaseResource):
         return await self._http.arequest(
             "PATCH", "/v1/wallet/auto-recharge",
             response_model=AutoRechargeSettingsDTO,
-            json=request.model_dump(by_alias=True, exclude_none=True),
+            json=request.model_dump(mode="json", by_alias=True, exclude_none=True),
         )
